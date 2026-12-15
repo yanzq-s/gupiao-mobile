@@ -4,6 +4,9 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <meta name="theme-color" content="#ffffff">
+<meta name="format-detection" content="telephone=no,email=no,address=no">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <title>看K线 · 交易记录</title>
 <style>
@@ -13,6 +16,10 @@
     --text:#1f2329; --sub:#8a9099; --bg:#fff; --soft:#f5f7fa;
     --blue:#2b6cf6; --green:#12a150;
     --hd:52px; --ft:60px;
+    --sat:env(safe-area-inset-top, 0px);   /* 顶部安全区（灵动岛/刘海） */
+    --sab:env(safe-area-inset-bottom, 0px);/* 底部安全区（Home 指示条） */
+    --sal:env(safe-area-inset-left, 0px);  /* 横屏时左侧安全区 */
+    --sar:env(safe-area-inset-right, 0px); /* 横屏时右侧安全区 */
   }
   *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
   html,body{margin:0;height:100%;overscroll-behavior:none}
@@ -20,8 +27,10 @@
     font:14px/1.4 -apple-system,BlinkMacSystemFont,"PingFang SC","Hiragino Sans GB","Microsoft YaHei",sans-serif;
     color:var(--text);background:var(--bg);
     -webkit-text-size-adjust:100%;
-    /* 固定贴住视口：比 100dvh 更稳，iOS 地址栏伸缩时不会把底栏顶出屏幕 */
-    position:fixed;inset:0;display:flex;flex-direction:column;overflow:hidden;
+    /* 贴住可视视口：默认 100dvh，运行时用 visualViewport/innerHeight 校准（Safari 工具栏伸缩也不遮挡底栏） */
+    position:fixed;left:0;right:0;top:0;bottom:auto;
+    height:var(--apph, 100dvh);
+    display:flex;flex-direction:column;overflow:hidden;
   }
   button{font-family:inherit;font-size:14px;border:0;background:none;color:inherit;padding:0;cursor:pointer}
   input,select,textarea{font-family:inherit;font-size:16px;color:var(--text)}
@@ -29,8 +38,8 @@
   /* ---------- 顶栏 ---------- */
   #hd{
     height:var(--hd);flex:0 0 auto;display:flex;align-items:center;gap:8px;
-    padding:0 12px;padding-top:env(safe-area-inset-top);
-    height:calc(var(--hd) + env(safe-area-inset-top));
+    height:calc(var(--hd) + var(--sat));
+    padding:var(--sat) calc(12px + var(--sar)) 0 calc(12px + var(--sal));
     border-bottom:1px solid var(--line);background:#fff;z-index:20;
   }
   .stock{display:flex;flex-direction:column;align-items:flex-start;min-width:0;flex:1;text-align:left;padding:2px 0}
@@ -56,7 +65,7 @@
   /* ---------- 信息条 ---------- */
   #meta{
     flex:0 0 auto;display:flex;align-items:center;gap:8px;
-    padding:5px 12px;font-size:11.5px;color:var(--sub);border-bottom:1px solid var(--line2);
+    padding:5px calc(12px + var(--sar)) 5px calc(12px + var(--sal));font-size:11.5px;color:var(--sub);border-bottom:1px solid var(--line2);
   }
   #meta .rng{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
   #meta .ptr{margin-left:auto;white-space:nowrap;font-variant-numeric:tabular-nums}
@@ -67,16 +76,17 @@
 
   /* ---------- 图表 ---------- */
   #wrap{flex:1 1 auto;position:relative;min-height:0;overflow:hidden}
-  #chart{position:absolute;inset:0;touch-action:none}
-  .pt{position:absolute;left:10px;font-size:10.5px;line-height:15px;color:var(--text);
+  #chart{position:absolute;inset:0;touch-action:manipulation}
+  .pt{position:absolute;left:10px;font-size:9.5px;line-height:13px;color:var(--text);
       pointer-events:none;white-space:nowrap;display:none}
   .pt .k{color:var(--sub);margin-right:3px}
-  .pt .v{margin-right:8px;font-variant-numeric:tabular-nums}
-  .maLine{position:absolute;right:8px;top:4px;font-size:10px;line-height:14px;white-space:nowrap;
+  .pt .k + .k{margin-left:5px}
+  .pt .v{margin-right:6px;font-variant-numeric:tabular-nums}
+  .maLine{position:absolute;right:4px;top:2px;font-size:9.5px;line-height:13px;white-space:nowrap;
     background:rgba(255,255,255,.92);padding:1px 3px;border-radius:3px;pointer-events:none;display:none}
-  .maLine i{font-style:normal;margin-left:6px}
+  .maLine i{font-style:normal;margin-left:5px}
   .maLine b{font-weight:600;font-variant-numeric:tabular-nums}
-  #empty{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;
+  #empty{position:absolute;inset:0;padding:0 26px;display:flex;flex-direction:column;align-items:center;justify-content:center;
     gap:14px;background:#fff;color:var(--sub);font-size:14px;z-index:5}
   #empty .tip{font-size:13px;line-height:1.7;text-align:center;color:#9aa1ab}
   #empty .big{font-size:16px;color:#5b6169;font-weight:600}
@@ -84,14 +94,15 @@
   /* ---------- 底栏 ---------- */
   #ft{
     flex:0 0 auto;display:flex;align-items:center;gap:8px;
-    padding:8px 12px;padding-bottom:calc(8px + env(safe-area-inset-bottom));
-    height:calc(var(--ft) + env(safe-area-inset-bottom));
+    height:calc(var(--ft) + var(--sab));
+    padding:8px calc(12px + var(--sar)) calc(8px + var(--sab)) calc(12px + var(--sal));
     border-top:1px solid var(--line);background:#fff;z-index:20;
   }
-  .nav{display:flex;gap:6px}
-  .nav button{width:34px;height:34px;border-radius:17px;background:var(--soft);color:#3c4657;font-size:17px;
-    display:flex;align-items:center;justify-content:center}
-  .nav button:active{background:#e8ebf0}
+  .nav{display:flex;gap:5px;flex:0 0 auto}
+  .nav button{width:30px;height:34px;border-radius:9px;background:var(--soft);color:#3c4657;font-size:16px;
+    display:flex;align-items:center;justify-content:center;padding:0}
+  .nav button:active{background:#dfe3e9}
+  #zOut,#zIn{font-size:19px;font-weight:600}
   .bs{display:flex;gap:8px;flex:1}
   .bs button{
     flex:1;height:42px;border-radius:10px;font-size:15px;font-weight:600;letter-spacing:.5px;
@@ -113,16 +124,16 @@
   .mask.on{display:block}
   .sheet{
     position:absolute;left:0;right:0;bottom:0;background:#fff;border-radius:16px 16px 0 0;
-    max-height:calc(var(--vvh, 100dvh) * .92);display:flex;flex-direction:column;
-    animation:up .2s cubic-bezier(.2,.8,.3,1);padding-bottom:env(safe-area-inset-bottom);
+    max-height:calc(var(--apph, 100dvh) * .92);display:flex;flex-direction:column;
+    animation:up .2s cubic-bezier(.2,.8,.3,1);padding-bottom:var(--sab);
   }
   @keyframes up{from{transform:translateY(18px)}to{transform:none}}
   .shd{flex:0 0 auto;display:flex;align-items:center;padding:14px 16px 10px;border-bottom:1px solid var(--line2)}
   .shd .t{font-size:16px;font-weight:600}
   .shd .x{margin-left:auto;width:30px;height:30px;border-radius:15px;background:var(--soft);color:#6b7280;
     font-size:15px;display:flex;align-items:center;justify-content:center}
-  .sbd{flex:1 1 auto;overflow:auto;-webkit-overflow-scrolling:touch;padding:12px 16px 16px}
-  .sfd{flex:0 0 auto;padding:10px 16px 14px;border-top:1px solid var(--line2);display:flex;gap:10px}
+  .sbd{flex:1 1 auto;overflow:auto;-webkit-overflow-scrolling:touch;padding:12px calc(16px + var(--sar)) 16px calc(16px + var(--sal))}
+  .sfd{flex:0 0 auto;padding:10px calc(16px + var(--sar)) 14px calc(16px + var(--sal));border-top:1px solid var(--line2);display:flex;gap:10px}
   .btn{height:44px;border-radius:10px;font-size:15px;font-weight:600;display:flex;align-items:center;justify-content:center;flex:1}
   .btn.primary{background:var(--green);color:#fff}
   .btn.blue{background:var(--blue);color:#fff}
@@ -189,7 +200,7 @@
 
   /* toast */
   #toast{
-    position:fixed;left:50%;bottom:calc(88px + env(safe-area-inset-bottom));transform:translate(-50%,10px);
+    position:fixed;left:50%;bottom:calc(88px + var(--sab));transform:translate(-50%,10px);
     background:rgba(31,35,41,.92);color:#fff;font-size:13px;line-height:1.5;padding:9px 14px;border-radius:9px;
     max-width:80vw;text-align:center;opacity:0;pointer-events:none;transition:.18s;z-index:99;
   }
@@ -228,19 +239,20 @@
   <div id="chart"></div>
   <div class="maLine" id="maLine"></div>
   <div class="pt" id="ptVol"></div>
-  <div class="pt" id="ptAmt"></div>
   <div class="pt" id="ptMacd"></div>
   <div class="pt" id="ptKdj"></div>
   <div class="pt" id="ptRsi"></div>
   <div id="empty">
     <div class="big">还没有 K 线数据</div>
-    <div class="tip">把雪球 kline.json 的内容<br>粘贴进来就能画图</div>
+    <div class="tip">把雪球 kline.json 的内容粘贴进来就能画图<br>画好后点一下 K 线即可选中<br>底部 − ＋ 缩放，‹ › 一根一根翻</div>
     <button class="btn primary" id="btnImport2" style="flex:0 0 auto;padding:0 22px">导入 JSON</button>
   </div>
 </div>
 
 <footer id="ft">
   <div class="nav">
+    <button id="zOut" aria-label="缩小K线">−</button>
+    <button id="zIn" aria-label="放大K线">＋</button>
     <button id="prev" aria-label="上一根">‹</button>
     <button id="next" aria-label="下一根">›</button>
   </div>
@@ -279,7 +291,7 @@
       <div class="field">
         <label>副图显示</label>
         <div class="chk" id="chkPane">
-          <button data-k="vol">成交量</button><button data-k="amt">成交额</button>
+          <button data-k="vol">成交量</button>
           <button data-k="macd">MACD</button><button data-k="kdj">KDJ</button><button data-k="rsi">RSI</button>
         </div>
       </div>
@@ -336,18 +348,18 @@ const CFG = {
   MACD: [5, 21, 7],
   KDJ: [9, 3, 3],
   RSI: [6, 12, 24],
-  SHOW: { vol: true, amt: false, macd: true, kdj: false, rsi: false },
+  SHOW: { vol: true, macd: true, kdj: true, rsi: true },
   SPAN: 60
 };
 
 (function loadCfg() {
   try {
-    const c = JSON.parse(localStorage.getItem('xqCfgM') || 'null');
+    const c = JSON.parse(localStorage.getItem('xqCfgM2') || 'null');
     if (!c) return;
     ['MACD', 'KDJ', 'RSI'].forEach(k => {
       if (Array.isArray(c[k]) && c[k].length === 3 && c[k].every(v => Number.isInteger(v) && v > 0)) CFG[k] = c[k];
     });
-    if (c.SHOW) ['vol', 'amt', 'macd', 'kdj', 'rsi'].forEach(k => {
+    if (c.SHOW) ['vol', 'macd', 'kdj', 'rsi'].forEach(k => {
       if (typeof c.SHOW[k] === 'boolean') CFG.SHOW[k] = c.SHOW[k];
     });
     if ([40, 60, 90].indexOf(c.SPAN) >= 0) CFG.SPAN = c.SPAN;
@@ -465,17 +477,16 @@ function avgAt(arr, i, n) {
 /* ---------- 副图几何（移动端：竖屏按比例分配） ---------- */
 const PANE_DEF = [
   { key: 'vol', baseH: 1.0, padB: 2 },
-  { key: 'amt', baseH: 1.0, padB: 2 },
-  { key: 'macd', baseH: 1.15, padB: 4 },
-  { key: 'kdj', baseH: 1.15, padB: 4 },
-  { key: 'rsi', baseH: 1.15, padB: 4 }
+  { key: 'macd', baseH: 1.08, padB: 3 },
+  { key: 'kdj', baseH: 1.08, padB: 3 },
+  { key: 'rsi', baseH: 1.08, padB: 4 }
 ];
-const K_TOP = 22;          /* K 线区顶部留白（均线文字） */
-const K_RATIO = 0.347;     /* K 线 grid 高度占图表高度 */
-const PANE_TOP = 42.5;     /* 副图区起始 % */
-const PANE_BOTTOM = 95;    /* 副图区结束 %（下面留给日期轴） */
-const PANE_GAP = 1.4;
-const PAD_T = 17;          /* 副图标题行高度 */
+const K_TOP = 18;          /* K 线区顶部留白（均线文字） */
+const K_RATIO = 0.235;     /* K 线 grid 高度占图表高度 */
+const PANE_TOP = 29.5;     /* 副图区起始 % */
+const PANE_BOTTOM = 94.5;  /* 副图区结束 %（下面留给日期轴） */
+const PANE_GAP = 1.0;
+const PAD_T = 13;          /* 副图标题行高度 */
 
 function visiblePanes() { return PANE_DEF.filter(p => CFG.SHOW[p.key]); }
 
@@ -494,8 +505,8 @@ function panelGeom() {
   });
 }
 
-const PT_ID = { vol: 'ptVol', amt: 'ptAmt', macd: 'ptMacd', kdj: 'ptKdj', rsi: 'ptRsi' };
-const GRID_L = 34, GRID_R = 42;   /* 左留价格标签宽、右留副图数值轴 */
+const PT_ID = { vol: 'ptVol', macd: 'ptMacd', kdj: 'ptKdj', rsi: 'ptRsi' };
+const GRID_L = 10, GRID_R = 10;   /* 左右都只留 10px，价格刻度压在图上，副图不显示右刻度 */
 
 
 /* ---------- 副图标题浮层定位 ---------- */
@@ -516,40 +527,36 @@ function buildPanelText(i) {
   if (!bars.length) return;
   const b = bars[i] || bars[bars.length - 1];
   const closes = bars.map(x => x.c);
-  const vols = bars.map(x => x.v), amts = bars.map(x => x.amt);
+  const vols = bars.map(x => x.v);
   const C = { b: '#2b6cf6', o: '#f0a020', r: UP, g: DOWN, p: '#c64bd6', t: '#5b6169' };
 
   const v = (val, col) => '<span class="v" style="color:' + (col || C.t) + '">' + val + '</span>';
 
   if (CFG.SHOW.vol) {
-    $('ptVol').innerHTML = '<span class="k">成交量</span>' + v(volWan(b.v), b.c >= b.o ? C.r : C.g) +
-      '<span class="k">5日</span>' + v(volWan(avgAt(vols, i, 5)), C.o) +
-      '<span class="k">10日</span>' + v(volWan(avgAt(vols, i, 10)), C.b);
-  }
-  if (CFG.SHOW.amt) {
-    $('ptAmt').innerHTML = '<span class="k">成交额</span>' + v(amtYi(b.amt), b.c >= b.o ? C.r : C.g) +
-      '<span class="k">5日</span>' + v(amtYi(avgAt(amts, i, 5)), C.o) +
-      '<span class="k">10日</span>' + v(amtYi(avgAt(amts, i, 10)), C.b);
+    const v5 = avgAt(vols, i, 5), v10 = avgAt(vols, i, 10);
+    $('ptVol').innerHTML = '<span class="k">量</span>' + v(volWan(b.v), b.c >= b.o ? C.r : C.g) +
+      '<span class="k">5日</span>' + v(v5 == null ? '-' : (v5 / 100 / 1e4).toFixed(2), C.o) +
+      '<span class="k">10日</span>' + v(v10 == null ? '-' : (v10 / 100 / 1e4).toFixed(2), C.b);
   }
   if (CFG.SHOW.macd) {
     const mo = calcMACD(closes, CFG.MACD[0], CFG.MACD[1], CFG.MACD[2]);
     $('ptMacd').innerHTML = '<span class="k">MACD(' + CFG.MACD.join(',') + ')</span>' +
-      v(mo.dif[i] == null ? '-' : mo.dif[i].toFixed(2), C.b) +
-      v(mo.dea[i] == null ? '-' : mo.dea[i].toFixed(2), C.o) +
-      v(mo.macd[i] == null ? '-' : mo.macd[i].toFixed(2), (mo.macd[i] || 0) >= 0 ? C.r : C.g);
+      '<span class="k">DIF</span>' + v(mo.dif[i] == null ? '-' : mo.dif[i].toFixed(2), C.b) +
+      '<span class="k">DEA</span>' + v(mo.dea[i] == null ? '-' : mo.dea[i].toFixed(2), C.o) +
+      '<span class="k">柱</span>' + v(mo.macd[i] == null ? '-' : mo.macd[i].toFixed(2), (mo.macd[i] || 0) >= 0 ? C.r : C.g);
   }
   if (CFG.SHOW.kdj) {
     const ko = calcKDJ(bars, CFG.KDJ[0], CFG.KDJ[1], CFG.KDJ[2]);
     $('ptKdj').innerHTML = '<span class="k">KDJ(' + CFG.KDJ.join(',') + ')</span>' +
-      v(ko.K[i] == null ? '-' : ko.K[i].toFixed(1), C.b) +
-      v(ko.D[i] == null ? '-' : ko.D[i].toFixed(1), C.o) +
-      v(ko.J[i] == null ? '-' : ko.J[i].toFixed(1), C.p);
+      '<span class="k">K</span>' + v(ko.K[i] == null ? '-' : ko.K[i].toFixed(1), C.b) +
+      '<span class="k">D</span>' + v(ko.D[i] == null ? '-' : ko.D[i].toFixed(1), C.o) +
+      '<span class="k">J</span>' + v(ko.J[i] == null ? '-' : ko.J[i].toFixed(1), C.p);
   }
   if (CFG.SHOW.rsi) {
     const rs = CFG.RSI.map(p => calcRSI(closes, p));
     const cols = [C.p, C.b, '#3fae5a'];
     $('ptRsi').innerHTML = '<span class="k">RSI</span>' + CFG.RSI.map((p, k) =>
-      v(rs[k][i] == null ? '-' : rs[k][i].toFixed(1), cols[k % 3])).join('');
+      '<span class="k">' + p + '</span>' + v(rs[k][i] == null ? '-' : rs[k][i].toFixed(1), cols[k % 3])).join('');
   }
 }
 
@@ -609,31 +616,34 @@ function render() {
   });
 
   const yAxes = [
-    { gridIndex: 0, scale: true, position: 'left', splitNumber: 4,
+    { gridIndex: 0, scale: true, position: 'left', splitNumber: 3,
       splitLine: { lineStyle: { color: '#f2f3f5' } },
-      axisLabel: { color: '#8a9099', fontSize: 10, margin: 3, formatter: v => (+v).toFixed(2) },
+      axisLabel: { color: '#7c838d', fontSize: 9.5, margin: 2, hideOverlap: true, inside: true,
+                   textBorderColor: '#fff', textBorderWidth: 2.5, formatter: v => (+v).toFixed(2) },
       axisLine: { show: false }, axisTick: { show: false } }
   ];
   geom.forEach((g, i) => {
+    /* 副图变矮后按像素高度决定刻度数量：高就 3 段，矮就只留首尾 2 个 */
+    const ph = Math.max(30, Math.round(H * g.h / 100) - g.padT - g.padB);
+    const sn = ph >= 108 ? 2 : 1;
     const y = {
-      gridIndex: i + 1, position: 'right', splitNumber: 2,
+      gridIndex: i + 1, position: 'right', splitNumber: sn,
       axisLine: { show: false }, axisTick: { show: false },
       splitLine: { show: true, lineStyle: { color: '#eef0f4' } },
-      axisLabel: { color: '#8a9099', fontSize: 9.5, margin: 4 }
+      axisLabel: { show: false }
     };
     if (g.key === 'vol') {
       y.scale = true;
       y.axisLabel.formatter = v => (Math.round(v / 1e6) || 0);
-    } else if (g.key === 'amt') {
-      y.scale = true;
-      y.axisLabel.formatter = v => (Math.round(v / 1e8) || 0);
     } else if (g.key === 'rsi') {
-      y.min = 0; y.max = 100;
+      y.min = 0; y.max = 100; y.splitNumber = 2;
       y.axisLabel.formatter = v => (Math.round(v) || 0);
     } else if (g.key === 'macd') {
+      /* MACD 只保留 0 轴那条参考线：不要横向网格，也不要右侧刻度数字 */
       y.scale = true;
       y.splitLine = { show: false };
-      y.axisLabel.formatter = v => (Math.abs(v) >= 1 ? (+v.toFixed(1)) : (+v.toFixed(2) || 0));
+      y.splitNumber = 2;
+      y.axisLabel = { show: false };
     } else {
       y.scale = true;
       y.axisLabel.formatter = v => (Math.abs(v) >= 100 ? Math.round(v) : (+v.toFixed(1) || 0));
@@ -643,13 +653,14 @@ function render() {
 
   const axisAll = [];
   for (let i = 0; i <= nPane; i++) axisAll.push(i);
+  state.paneCount = nPane;
 
   const maCols = ['#8f9bb3', '#f0a020', '#c64bd6', '#3fae5a', '#2b6cf6'];
   const series = [{
     name: 'K线', type: 'candlestick', xAxisIndex: 0, yAxisIndex: 0,
     data: bars.map(b => [b.o, b.c, b.l, b.h]),
     itemStyle: { color: UP, color0: DOWN, borderColor: UP, borderColor0: DOWN },
-    barMaxWidth: 9, barCategoryGap: '18%'
+    barCategoryGap: '18%'
   }];
   CFG.MA.forEach((p, k) => {
     series.push({
@@ -667,18 +678,9 @@ function render() {
     series.push(
       { name: '成交量', type: 'bar', ...ax('vol'),
         data: bars.map(b => ({ value: b.v, itemStyle: { color: b.c >= b.o ? UP : DOWN } })),
-        barMaxWidth: 7, barCategoryGap: '20%' },
+        barCategoryGap: '20%' },
       { name: '量5', type: 'line', ...ax('vol'), data: calcMA(bars, 5, b => b.v), showSymbol: false, lineStyle: { width: 1, color: '#f0a020' } },
       { name: '量10', type: 'line', ...ax('vol'), data: calcMA(bars, 10, b => b.v), showSymbol: false, lineStyle: { width: 1, color: '#2b6cf6' } }
-    );
-  }
-  if (idxOf.amt) {
-    series.push(
-      { name: '成交额', type: 'bar', ...ax('amt'),
-        data: bars.map(b => ({ value: b.amt, itemStyle: { color: b.c >= b.o ? UP : DOWN } })),
-        barMaxWidth: 7, barCategoryGap: '20%' },
-      { name: '额5', type: 'line', ...ax('amt'), data: calcMA(bars, 5, b => b.amt), showSymbol: false, lineStyle: { width: 1, color: '#f0a020' } },
-      { name: '额10', type: 'line', ...ax('amt'), data: calcMA(bars, 10, b => b.amt), showSymbol: false, lineStyle: { width: 1, color: '#2b6cf6' } }
     );
   }
   if (idxOf.macd) {
@@ -687,7 +689,7 @@ function render() {
       { name: 'DEA', type: 'line', ...ax('macd'), data: mo.dea, showSymbol: false, lineStyle: { width: 1, color: '#f0a020' } },
       { name: 'MACD', type: 'bar', ...ax('macd'),
         data: mo.macd.map(v => ({ value: v, itemStyle: { color: v >= 0 ? UP : DOWN } })),
-        barMaxWidth: 2, barCategoryGap: '40%',
+        barMaxWidth: 3, barCategoryGap: '40%',
         markLine: { silent: true, symbol: 'none', animation: false,
           lineStyle: { color: '#c9ced6', width: 1 }, label: { show: false }, data: [{ yAxis: 0 }] } }
     );
@@ -745,7 +747,9 @@ function render() {
     grid: grids,
     xAxis: axisAll.map(axisCommon),
     yAxis: yAxes,
-    dataZoom: [{ type: 'inside', xAxisIndex: axisAll, startValue: startIdx, endValue: endIdx, minValueSpan: 12, zoomOnMouseWheel: false }],
+    /* 隐藏 slider 只用于裁剪窗口：不抢触摸手势（inside 会），但能带动所有副图 */
+    dataZoom: [{ type: 'slider', show: false, xAxisIndex: axisAll,
+                 startValue: startIdx, endValue: endIdx, realtime: true }],
     series: series
   };
   option.series.forEach(sr => {
@@ -756,6 +760,7 @@ function render() {
     }
   });
   chart.setOption(option, true);
+
 
   const cur = curIdx();
   buildPanelText(cur);
@@ -779,10 +784,65 @@ function updateMeta() {
 
 function move(delta) {
   if (!state.bars.length) return;
-  const maxStart = Math.max(0, state.bars.length - state.span);
-  state.start = Math.max(0, Math.min(maxStart, state.start + delta));
   state.hoverIdx = -1;
-  render();
+  state.tipOn = false;
+  hideTip();
+  setWindow(state.start + delta, state.span);
+}
+
+/* 收起浮层：翻页 / 缩放时清干净视野 */
+function hideTip() {
+  if (!chart) return;
+  chart.dispatchAction({ type: 'hideTip' });
+  chart.dispatchAction({ type: 'updateAxisPointer', currTrigger: 'leave' });
+}
+
+/* ---------- 窗口控制：所有轴共用同一区间，副图自动跟随 ---------- */
+function plotGeom() {
+  const W = chart ? chart.getWidth() : 0;
+  return { left: GRID_L, width: Math.max(40, W - GRID_L - GRID_R) };
+}
+
+/* 像素 x → 浮点索引 */
+function idxAtX(x) {
+  const g = plotGeom();
+  return state.start + (x - g.left) / g.width * state.span;
+}
+
+function clampWin(start, span) {
+  const n = state.bars.length;
+  const minSpan = Math.min(n, 15);
+  span = Math.max(minSpan, Math.min(n, Math.round(span)));
+  start = Math.max(0, Math.min(n - span, Math.round(start)));
+  return { start: start, span: span };
+}
+
+/* quiet=true 用于手势过程中：只更新窗口不刷文字，抬手后再统一刷新 */
+function setWindow(start, span, quiet) {
+  if (!state.bars.length || !chart) return;
+  const w = clampWin(start, span);
+  const changed = (w.start !== state.start || w.span !== state.span);
+  state.start = w.start;
+  state.span = w.span;
+  if (state.hoverIdx >= 0 && (state.hoverIdx < w.start || state.hoverIdx > w.start + w.span - 1)) {
+    state.hoverIdx = -1;
+  }
+  state.quietWin = !!quiet;
+  if (changed) {
+    chart.dispatchAction({
+      type: 'dataZoom', dataZoomIndex: 0,
+      startValue: w.start, endValue: w.start + w.span - 1
+    });
+  }
+  state.quietWin = false;
+  if (!quiet) refreshText();
+}
+
+function refreshText() {
+  const ci = curIdx();
+  buildPanelText(ci);
+  buildMaLine(ci);
+  updateMeta();
 }
 
 function curIdx() {
@@ -808,6 +868,32 @@ function axisValueToIdx(v) {
     if (fmtShort(state.bars[i].t) === s || fmtDate(state.bars[i].t) === s) return i;
   }
   return -1;
+}
+
+/* 图上唯一的交互：点一下选中那根 K 线（不拖、不缩，避免误触） */
+function bindTap() {
+  const el = chart.getDom();
+  el.addEventListener('click', function (e) {
+    if (!state.bars.length) return;
+    const r = el.getBoundingClientRect();
+    const px = e.clientX - r.left, py = e.clientY - r.top;
+    const g = plotGeom();
+    if (px < g.left - 6 || px > g.left + g.width + 6 || py < 0 || py > r.height) return;
+    const frac = Math.max(0, Math.min(1, (px - g.left) / g.width));
+    const idx = Math.max(0, Math.min(state.bars.length - 1, state.start + Math.floor(frac * state.span)));
+    /* 再点同一根：收起浮层（竖线保留），免得一直挡着图 */
+    if (state.hoverIdx === idx && state.tipOn) {
+      chart.dispatchAction({ type: 'hideTip' });
+      state.tipOn = false;
+      return;
+    }
+    state.tipOn = true;
+    setCursor(idx);
+    /* 顺手把竖向指示线（和那根 K 线的浮层数据）定位过去 */
+    const t = state.bars[idx].t;
+    chart.dispatchAction({ type: 'updateAxisPointer', currTrigger: 'click', xAxisIndex: 0, value: t });
+    chart.dispatchAction({ type: 'showTip', seriesIndex: 0, dataIndex: idx });
+  });
 }
 
 function bindHover() {
@@ -1516,6 +1602,22 @@ $('stockBtn').onclick = () => openSheet('mImport');
 $('btnImport2').onclick = () => openSheet('mImport');
 $('btnRec').onclick = () => openSheet('mRec');
 $('btnSet').onclick = () => openSheet('mSet');
+/* 缩放：以窗口右端为锚，按钮控制，图上不再响应手势 */
+function zoomStep(ratio) {
+  if (!state.bars.length) return;
+  const n = state.bars.length;
+  const sp = Math.max(15, Math.min(n, Math.round(state.span * ratio)));
+  if (sp === state.span) {
+    toast(sp <= 15 ? '已经放到最大' : '已经缩到最小', 'warn');
+    return;
+  }
+  state.hoverIdx = -1;
+  state.tipOn = false;
+  hideTip();
+  setWindow(state.start + state.span - sp, sp);
+}
+$('zIn').onclick = () => zoomStep(0.75);
+$('zOut').onclick = () => zoomStep(1.34);
 $('prev').onclick = () => move(-1);
 $('next').onclick = () => move(1);
 $('btnB').onclick = handleBuy;
@@ -1596,7 +1698,7 @@ $('okSet').onclick = () => {
   Array.prototype.forEach.call($('chkPane').children, b => { CFG.SHOW[b.dataset.k] = b.classList.contains('on'); });
   const sp = $('segSpan').querySelector('.on');
   if (sp) CFG.SPAN = Number(sp.dataset.v);
-  localStorage.setItem('xqCfgM', JSON.stringify({ MACD: CFG.MACD, KDJ: CFG.KDJ, RSI: CFG.RSI, SHOW: CFG.SHOW, SPAN: CFG.SPAN }));
+  localStorage.setItem('xqCfgM2', JSON.stringify({ MACD: CFG.MACD, KDJ: CFG.KDJ, RSI: CFG.RSI, SHOW: CFG.SHOW, SPAN: CFG.SPAN }));
 
   closeSheet('mSet');
   if (state.bars.length) {
@@ -1628,16 +1730,8 @@ const ECHARTS_SRC = [
 
 function boot() {
   chart = echarts.init($('chart'), null, { renderer: 'canvas' });
-  chart.on('datazoom', () => {
-    const dz = chart.getOption().dataZoom;
-    const d = Array.isArray(dz) ? dz[0] : dz;
-    if (d && typeof d.startValue === 'number') {
-      state.start = d.startValue;
-      if (typeof d.endValue === 'number') state.span = d.endValue - d.startValue + 1;
-      updateMeta();
-    }
-  });
   bindHover();
+  bindTap();
   if (state.bars.length) render();
 }
 
@@ -1650,14 +1744,21 @@ function loadEcharts(i) {
   document.head.appendChild(s);
 }
 
-/* 键盘弹出时更新可用高度，弹层随之上移缩短 */
-(function trackViewport() {
-  const vv = window.visualViewport;
-  if (!vv) return;
-  const upd = () => document.documentElement.style.setProperty('--vvh', vv.height + 'px');
-  vv.addEventListener('resize', upd);
-  vv.addEventListener('scroll', upd);
-  upd();
+/* 视口高度校准：innerHeight 取窗口、visualViewport 取真实可视区，两者取小
+   （iPhone 上 Safari 工具栏/键盘都会让可视区变矮，避免底栏被压在下面） */
+(function syncViewport() {
+  const sync = () => {
+    let h = window.innerHeight;
+    if (window.visualViewport && window.visualViewport.height) h = Math.min(h, window.visualViewport.height);
+    if (h > 0) document.documentElement.style.setProperty('--apph', h + 'px');
+  };
+  sync();
+  window.addEventListener('resize', sync);
+  window.addEventListener('orientationchange', () => setTimeout(sync, 260));
+  if (window.visualViewport) {
+    window.visualViewport.addEventListener('resize', sync);
+    window.visualViewport.addEventListener('scroll', sync);
+  }
 })();
 
 (function init() {
