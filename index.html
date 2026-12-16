@@ -427,12 +427,17 @@ function buildLinkUrl(raw) {
   return { code: code, url: eastmoneyUrl(code) };
 }
 
-/* 东财：6 开头沪市(1)，其余深/北(0) */
+/* 东财：6 开头沪市(1)，其余深/北(0)
+   ut 是东财页面写死的公开 token，缺了也能取，但带上更稳 */
+const EM_UT = 'fa5fd1943c7b386f172d6893dbfba10b';
 function eastmoneyUrl(code) {
   const mkt = /^6/.test(code) ? 1 : 0;
-  return 'https://push2his.eastmoney.com/api/qt/stock/kline/get?secid=' + mkt + '.' + code +
-    '&fields1=f1,f2,f3,f4,f5,f6&fields2=f51,f52,f53,f54,f55,f56,f57,f58,f59,f60,f61' +
-    '&klt=101&fqt=1&end=20500101&lmt=320';
+  return 'https://push2his.eastmoney.com/api/qt/stock/kline/get' +
+    '?secid=' + mkt + '.' + code +
+    '&ut=' + EM_UT +
+    '&fields1=f1,f2,f3,f4,f5,f6' +
+    '&fields2=f51,f52,f53,f54,f55,f56,f57,f58,f59,f60,f61' +
+    '&klt=101&fqt=1&beg=0&end=20500101&lmt=1000000';
 }
 
 function parseEastmoney(obj) {
@@ -458,12 +463,23 @@ function parseEastmoney(obj) {
   return { bars: bars, symbol: d.code || '', name: d.name || '' };
 }
 
+/* 东财用 ?cb=回调 时返回的是 jQuery1234({...}) 这种 JSONP，先把壳剥掉 */
+function stripJsonp(txt) {
+  let s = String(txt == null ? '' : txt).trim();
+  const m = s.match(/^[A-Za-z_$][\w$.]*\s*\(([\s\S]*)\)\s*;?\s*$/);
+  if (m) s = m[1].trim();
+  return s;
+}
+
 /* 认三种：雪球 column/item、东财 klines、[{date,open,close,...}] */
 function parseAny(text) {
   let obj;
-  try { obj = JSON.parse(text); }
+  try { obj = JSON.parse(stripJsonp(text)); }
   catch (e) { throw new Error('返回的不是 JSON，检查链接是不是点错了'); }
+  return parseAnyObj(obj);
+}
 
+function parseAnyObj(obj) {
   if (obj && obj.error_code) {
     const d = obj.error_description || '';
     throw new Error('接口报错 ' + obj.error_code + '：' + d + (obj.error_code === '400016' ? '（雪球要登录态，换东财试试）' : ''));
@@ -472,7 +488,7 @@ function parseAny(text) {
   if (em && em.bars.length) return em;
 
   try {
-    const xq = parsePasted(text);
+    const xq = parsePasted(JSON.stringify(obj));
     if (xq.bars.length) return xq;
   } catch (e) { /* 继续试别的格式 */ }
 
@@ -521,6 +537,25 @@ async function fetchOnce(url, cred) {
   return parseAny(await res.text());
 }
 
+/* JSONP：<script src> 不受跨域限制，东财这类带 cb= 回调的接口都能这么拿 */
+function jsonpFetch(url) {
+  return new Promise((resolve, reject) => {
+    const cb = '__xqcb' + Date.now().toString(36) + Math.floor(Math.random() * 1e4);
+    let u;
+    try { u = new URL(url, location.href); } catch (e) { reject(new Error('链接格式不对')); return; }
+    u.searchParams.set('cb', cb);
+    u.searchParams.set('_', Date.now());
+
+    const s = document.createElement('script');
+    const timer = setTimeout(() => { done(); reject(new Error('JSONP 超时')); }, 15000);
+    function done() { clearTimeout(timer); delete window[cb]; if (s.parentNode) s.parentNode.removeChild(s); }
+    window[cb] = data => { done(); resolve(data); };
+    s.onerror = () => { done(); reject(new Error('JSONP 加载失败')); };
+    s.src = u.toString();
+    document.head.appendChild(s);
+  });
+}
+
 async function fetchBars(url) {
   if (location.protocol === 'file:') {
     throw new Error('这是用本地文件直接打开的，浏览器不允许联网；用 http 方式打开本页就能取数');
@@ -530,7 +565,13 @@ async function fetchBars(url) {
     return await fetchOnce(url, 'omit');
   } catch (e) {
     if (e.message === 'CORS_OR_NET') {
-      throw new Error('请求没发出去：这个接口不允许跨域。换成 6 位代码（走东财）或改用粘贴 JSON');
+      /* fetch 被跨域拦住 → 走 JSONP 再试一次（东财支持 cb 回调） */
+      try {
+        const data = await jsonpFetch(url);
+        return parseAnyObj(data);
+      } catch (e2) {
+        throw new Error('请求没发出去：跨域被拦，JSONP 兜底也失败（' + e2.message + '）');
+      }
     }
     /* 雪球这类要登录态的接口，再带一次 cookie 试 */
     if (/400016|登录/.test(e.message)) {
