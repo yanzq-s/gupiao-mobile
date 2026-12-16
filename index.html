@@ -22,7 +22,8 @@
     --sar:env(safe-area-inset-right, 0px); /* 横屏时右侧安全区 */
   }
   *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
-  html,body{margin:0;height:100%;overscroll-behavior:none}
+  html,body{margin:0;height:100%;overscroll-behavior:none;
+    touch-action:manipulation;-webkit-text-size-adjust:100%;overflow-x:hidden}
   body{
     font:14px/1.4 -apple-system,BlinkMacSystemFont,"PingFang SC","Hiragino Sans GB","Microsoft YaHei",sans-serif;
     color:var(--text);background:var(--bg);
@@ -67,7 +68,7 @@
     flex:0 0 auto;display:flex;align-items:center;gap:8px;
     padding:5px calc(12px + var(--sar)) 5px calc(12px + var(--sal));font-size:11.5px;color:var(--sub);border-bottom:1px solid var(--line2);
   }
-  #meta .rng{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  #meta .rng{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;border-bottom:1px dashed #d5d9de;padding-bottom:1px}
   #meta .ptr{margin-left:auto;white-space:nowrap;font-variant-numeric:tabular-nums}
   #meta .ptr b{font-weight:600}
   #meta .ico{flex:0 0 auto;width:26px;height:26px;border-radius:13px;background:var(--soft);color:#5b6169;
@@ -76,7 +77,7 @@
 
   /* ---------- 图表 ---------- */
   #wrap{flex:1 1 auto;position:relative;min-height:0;overflow:hidden}
-  #chart{position:absolute;inset:0;touch-action:manipulation}
+  #chart{position:absolute;inset:0;touch-action:none}
   .pt{position:absolute;left:10px;font-size:9.5px;line-height:13px;color:var(--text);
       pointer-events:none;white-space:nowrap;display:none}
   .pt .k{color:var(--sub);margin-right:3px}
@@ -222,7 +223,7 @@
 <header id="hd">
   <button class="stock" id="stockBtn">
     <span class="nm" id="sName">选择个股<span class="caret">▾</span></span>
-    <span class="cd" id="sCode">点这里粘贴 JSON 导入</span>
+    <span class="cd" id="sCode">点这里填代码或接口链接</span>
   </button>
   <span class="pill" id="badge">未开始</span>
   <button id="btnStart">开始统计</button>
@@ -244,8 +245,8 @@
   <div class="pt" id="ptRsi"></div>
   <div id="empty">
     <div class="big">还没有 K 线数据</div>
-    <div class="tip">把雪球 kline.json 的内容粘贴进来就能画图<br>画好后点一下 K 线即可选中<br>底部 − ＋ 缩放，‹ › 一根一根翻</div>
-    <button class="btn primary" id="btnImport2" style="flex:0 0 auto;padding:0 22px">导入 JSON</button>
+    <div class="tip">填 6 位代码就能联网取 K 线<br>也可以贴自己的接口链接<br>画好后点一下 K 线即可选中</div>
+    <button class="btn primary" id="btnImport2" style="flex:0 0 auto;padding:0 22px">输入代码取数</button>
   </div>
 </div>
 
@@ -265,17 +266,31 @@
 
 <!-- 导入 -->
 <div class="mask" id="mImport">
-  <div class="sheet" style="height:88dvh">
-    <div class="shd"><span class="t">导入 K 线数据</span><button class="x" data-close="mImport">✕</button></div>
+  <div class="sheet" style="height:auto;max-height:88dvh">
+    <div class="shd"><span class="t">获取 K 线数据</span><button class="x" data-close="mImport">✕</button></div>
     <div class="sbd">
-      <div class="field"><label>个股名称</label><input id="iName" placeholder="如 长江电力" autocomplete="off"></div>
-      <div class="field"><label>个股代码</label><input id="iCode" placeholder="如 600900" inputmode="numeric" autocomplete="off"></div>
-      <div class="field"><label>kline.json 内容</label><textarea id="iJson" placeholder='粘贴 {"data":{"symbol":"SH600900","column":[...],"item":[...]}} 的完整内容'></textarea></div>
-      <div class="hint">从浏览器开发者工具 Network 里复制 kline.json 的响应体，整段粘进来即可。</div>
+      <div class="field">
+        <label>接口链接 / 股票代码</label>
+        <input id="iLink" placeholder="600900 或完整接口地址" autocomplete="off" autocapitalize="off" spellcheck="false">
+      </div>
+      <div class="hint">填 6 位代码自动按东财日线接口取数（无需登录）；也可以直接贴任意返回 K 线的链接。</div>
+      <div class="field"><label>个股名称（可留空）</label><input id="iName" placeholder="如 长江电力" autocomplete="off"></div>
+      <div class="field"><label>个股代码（可留空）</label><input id="iCode" placeholder="如 600900" inputmode="numeric" autocomplete="off"></div>
+      <div class="row">
+        <span class="lab">换个数据源</span>
+        <div class="seg">
+          <button id="btnXq">用雪球接口</button>
+          <button id="btnJson">粘贴 JSON</button>
+        </div>
+      </div>
+      <div class="field" id="fJson" hidden>
+        <label>kline.json 内容</label>
+        <textarea id="iJson" placeholder='粘贴 {"data":{"symbol":"SH600900","column":[...],"item":[...]}} 的完整内容'></textarea>
+      </div>
     </div>
     <div class="sfd">
       <button class="btn line" data-close="mImport">取消</button>
-      <button class="btn primary" id="okImport">确认绘制</button>
+      <button class="btn primary" id="okImport">获取并绘制</button>
     </div>
   </div>
 </div>
@@ -306,6 +321,23 @@
     <div class="sfd">
       <button class="btn line" data-close="mSet">取消</button>
       <button class="btn blue" id="okSet">确定并重绘</button>
+    </div>
+  </div>
+</div>
+
+<!-- 跳到某一天 -->
+<div class="mask" id="mJump">
+  <div class="sheet" style="height:auto">
+    <div class="shd"><span class="t">跳到某一天</span><button class="x" data-close="mJump">✕</button></div>
+    <div class="sbd">
+      <div class="field"><label>日期</label>
+        <input id="iJump" placeholder="2026-12-09 或 12-09" autocomplete="off" inputmode="numeric"></div>
+      <div class="err" id="jErr"></div>
+      <div class="tip" id="jRange" style="font-size:12px;color:#8a9099;line-height:1.6"></div>
+    </div>
+    <div class="sfd">
+      <button class="btn line" data-close="mJump">取消</button>
+      <button class="btn blue" id="okJump">跳转</button>
     </div>
   </div>
 </div>
@@ -381,6 +413,134 @@ function amtWan(y) { return y == null || isNaN(y) ? '-' : (y / 1e4).toFixed(2) +
 function esc(s) { return String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c])); }
 
 /* ---------- 解析粘贴的 JSON ---------- */
+/* ================= 直接用接口链接取数 ================= */
+/* 6 位代码 → 雪球日线接口；完整 URL 原样使用 */
+function buildLinkUrl(raw) {
+  const v = String(raw || '').trim();
+  if (/^https?:\/\//i.test(v)) {
+    const m = v.match(/symbol=([A-Za-z]{0,2})(\d{6})/i) || v.match(/secid=[01]\.(\d{6})/);
+    return { url: v, code: m ? m[2] || m[1] : '' };
+  }
+  const code = v.replace(/[^0-9]/g, '');
+  if (code.length !== 6) throw new Error('填 6 位股票代码，或粘贴完整接口链接');
+  /* 只填代码时走东财：它允许跨域、也不需要登录态，浏览器里直接就能取到 */
+  return { code: code, url: eastmoneyUrl(code) };
+}
+
+/* 东财：6 开头沪市(1)，其余深/北(0) */
+function eastmoneyUrl(code) {
+  const mkt = /^6/.test(code) ? 1 : 0;
+  return 'https://push2his.eastmoney.com/api/qt/stock/kline/get?secid=' + mkt + '.' + code +
+    '&fields1=f1,f2,f3,f4,f5,f6&fields2=f51,f52,f53,f54,f55,f56,f57,f58,f59,f60,f61' +
+    '&klt=101&fqt=1&end=20500101&lmt=320';
+}
+
+function parseEastmoney(obj) {
+  const d = obj && obj.data;
+  if (!d || !Array.isArray(d.klines) || !d.klines.length) return null;
+  const bars = [];
+  d.klines.forEach(line => {
+    const p = String(line).split(',');
+    if (p.length < 6) return;
+    const ymd = p[0].split('-').map(Number);
+    if (ymd.length !== 3) return;
+    const t = Date.UTC(ymd[0], ymd[1] - 1, ymd[2]);
+    bars.push({
+      t: t, o: +p[1], c: +p[2], h: +p[3], l: +p[4],
+      v: +p[5] * 100,                       /* 东财成交量单位是手，统一换成股 */
+      amt: p[6] != null ? +p[6] : null,
+      pct: p[8] != null ? +p[8] : null,
+      chg: p[9] != null ? +p[9] : null,
+      turn: p[10] != null ? +p[10] : null
+    });
+  });
+  bars.sort((a, b) => a.t - b.t);
+  return { bars: bars, symbol: d.code || '', name: d.name || '' };
+}
+
+/* 认三种：雪球 column/item、东财 klines、[{date,open,close,...}] */
+function parseAny(text) {
+  let obj;
+  try { obj = JSON.parse(text); }
+  catch (e) { throw new Error('返回的不是 JSON，检查链接是不是点错了'); }
+
+  if (obj && obj.error_code) {
+    const d = obj.error_description || '';
+    throw new Error('接口报错 ' + obj.error_code + '：' + d + (obj.error_code === '400016' ? '（雪球要登录态，换东财试试）' : ''));
+  }
+  const em = parseEastmoney(obj);
+  if (em && em.bars.length) return em;
+
+  try {
+    const xq = parsePasted(text);
+    if (xq.bars.length) return xq;
+  } catch (e) { /* 继续试别的格式 */ }
+
+  const arr = Array.isArray(obj) ? obj : (obj && (obj.data || obj.items || obj.klines));
+  if (Array.isArray(arr) && arr.length && typeof arr[0] === 'object' && !Array.isArray(arr[0])) {
+    const bars = [];
+    arr.forEach(r => {
+      const ds = r.date || r.day || r.time || r.timestamp;
+      const c = r.close != null ? r.close : r.c;
+      if (ds == null || c == null) return;
+      let t;
+      if (typeof ds === 'number') t = ds > 1e12 ? ds : ds * 1000;
+      else {
+        const ymd = String(ds).slice(0, 10).split('-').map(Number);
+        t = Date.UTC(ymd[0], ymd[1] - 1, ymd[2]);
+      }
+      bars.push({
+        t: t, o: +(r.open != null ? r.open : r.o), c: +c,
+        h: +(r.high != null ? r.high : r.h), l: +(r.low != null ? r.low : r.l),
+        v: +(r.volume != null ? r.volume : r.v) || 0,
+        amt: r.amount != null ? +r.amount : (r.amt != null ? +r.amt : null)
+      });
+    });
+    bars.sort((a, b) => a.t - b.t);
+    if (bars.length) return { bars: bars, symbol: (obj.symbol || obj.code || ''), name: obj.name || '' };
+  }
+  throw new Error('认不出这个接口的格式（支持雪球 kline.json / 东财 klines / 标准 OHLC 数组）');
+}
+
+async function fetchOnce(url, cred) {
+  const ctrl = new AbortController();
+  const timer = setTimeout(() => ctrl.abort(), 15000);
+  let res;
+  try {
+    res = await fetch(url, {
+      credentials: cred, signal: ctrl.signal,
+      headers: { Accept: 'application/json, text/plain, */*' }
+    });
+  } catch (e) {
+    clearTimeout(timer);
+    if (e && e.name === 'AbortError') throw new Error('请求超时（15 秒），检查网络');
+    throw new Error('CORS_OR_NET');
+  }
+  clearTimeout(timer);
+  if (!res.ok) throw new Error('接口返回 HTTP ' + res.status + '，检查链接里的股票代码');
+  return parseAny(await res.text());
+}
+
+async function fetchBars(url) {
+  if (location.protocol === 'file:') {
+    throw new Error('这是用本地文件直接打开的，浏览器不允许联网；用 http 方式打开本页就能取数');
+  }
+  try {
+    /* 不带 cookie：允许 Access-Control-Allow-Origin: * 的接口都能直接用 */
+    return await fetchOnce(url, 'omit');
+  } catch (e) {
+    if (e.message === 'CORS_OR_NET') {
+      throw new Error('请求没发出去：这个接口不允许跨域。换成 6 位代码（走东财）或改用粘贴 JSON');
+    }
+    /* 雪球这类要登录态的接口，再带一次 cookie 试 */
+    if (/400016|登录/.test(e.message)) {
+      try { return await fetchOnce(url, 'include'); }
+      catch (e2) { throw new Error(e.message); }
+    }
+    throw e;
+  }
+}
+
 function parsePasted(text) {
   let obj;
   try { obj = JSON.parse(text); }
@@ -484,7 +644,7 @@ const PANE_DEF = [
 const K_TOP = 18;          /* K 线区顶部留白（均线文字） */
 const K_RATIO = 0.235;     /* K 线 grid 高度占图表高度 */
 const PANE_TOP = 29.5;     /* 副图区起始 % */
-const PANE_BOTTOM = 94.5;  /* 副图区结束 %（下面留给日期轴） */
+const PANE_BOTTOM = 97.6;  /* 副图区结束 %（不再留日期轴，副图整体加高） */
 const PANE_GAP = 1.0;
 const PAD_T = 13;          /* 副图标题行高度 */
 
@@ -599,9 +759,7 @@ function render() {
   const axisCommon = i => ({
     type: 'category', gridIndex: i, data: dates, boundaryGap: true,
     axisLine: { lineStyle: { color: '#dcdfe3' } }, axisTick: { show: false }, splitLine: { show: false },
-    axisLabel: i === nPane
-      ? { color: '#8a9099', fontSize: 10, margin: 6, hideOverlap: true, interval: Math.max(0, Math.floor(state.span / 5) - 1) }
-      : { show: false },
+    axisLabel: { show: false },
     axisPointer: { label: { show: false } }
   });
 
@@ -1562,22 +1720,139 @@ $('btnClear').onclick = () => {
   toast('已清空');
 };
 
+/* ---------- 跳到指定日期 ---------- */
+/* 支持 2026-12-09 / 2026/12/9 / 20261209 / 12-09 / 1209 */
+function parseJumpDate(text) {
+  let raw = String(text || '').trim().replace(/[\/.年月]/g, '-').replace(/日/g, '').replace(/\s+/g, '');
+  if (!raw) return { err: '请输入日期' };
+  let m = raw.match(/^(\d{4})-(\d{1,2})-(\d{1,2})$/);
+  if (m) return { full: m[1] + '-' + pad2(+m[2]) + '-' + pad2(+m[3]) };
+  m = raw.match(/^(\d{1,2})-(\d{1,2})$/);
+  if (m) return { md: pad2(+m[1]) + '-' + pad2(+m[2]) };
+  m = raw.match(/^(\d{4})(\d{2})(\d{2})$/);
+  if (m) return { full: m[1] + '-' + m[2] + '-' + m[3] };
+  m = raw.match(/^(\d{2})(\d{2})$/);
+  if (m) return { md: m[1] + '-' + m[2] };
+  return { err: '日期格式看不懂，写成 2026-12-09 或 12-09' };
+}
+
+function findBarIndex(text) {
+  const bars = state.bars;
+  if (!bars.length) return { err: '还没有 K 线数据' };
+  const p = parseJumpDate(text);
+  if (p.err) return { err: p.err };
+
+  /* 从最新往旧找：跨年时同一天有多个，取最近的那个 */
+  let idx = -1;
+  for (let i = bars.length - 1; i >= 0; i--) {
+    const t = fmtDate(bars[i].t);
+    if (p.full ? t === p.full : t.slice(5) === p.md) { idx = i; break; }
+  }
+  if (idx < 0) {
+    const first = fmtDate(bars[0].t), last = fmtDate(bars[bars.length - 1].t);
+    const asked = p.full || p.md;
+    /* 给一句人话：是超出区间，还是区间内但没有这一天 */
+    const key = p.full || p.md;
+    const outOfRange = p.full
+      ? (p.full < first || p.full > last)
+      : false;
+    if (outOfRange) {
+      return { err: asked + ' 超出数据范围（' + first + ' ~ ' + last + '）' };
+    }
+    const hit = bars.find(b => fmtDate(b.t).indexOf(key) >= 0);
+    if (hit) return { err: '找到了 ' + fmtDate(hit.t) + '，但没有 ' + asked + ' 这一根 K 线（可能停牌）' };
+    return { err: 'K 线里没有 ' + asked + '（' + first + ' ~ ' + last + ' 之间也没有匹配）' };
+  }
+  return { idx: idx };
+}
+
+function doJump() {
+  const v = $('iJump').value;
+  const r = findBarIndex(v);
+  if (r.err) { $('jErr').textContent = r.err; return; }
+  $('jErr').textContent = '';
+  const bars = state.bars;
+  const idx = r.idx;
+  /* 把这一天放在窗口偏右，前后走势都能看见 */
+  const span = state.span;
+  let start = idx - Math.round(span * 0.72);
+  start = Math.max(0, Math.min(bars.length - span, start));
+  state.hoverIdx = -1;
+  setWindow(start, span);
+  setCursor(idx);
+  const t = bars[idx].t;
+  state.tipOn = true;
+  chart.dispatchAction({ type: 'updateAxisPointer', currTrigger: 'click', xAxisIndex: 0, value: t });
+  chart.dispatchAction({ type: 'showTip', seriesIndex: 0, dataIndex: idx });
+  closeSheet('mJump');
+  toast('已跳到 ' + fmtDate(t), 'ok');
+}
+
+$('range').onclick = () => {
+  if (!state.bars.length) { toast('先导入 K 线数据', 'warn'); return; }
+  const bars = state.bars;
+  $('jErr').textContent = '';
+  $('iJump').value = '';
+  $('jRange').textContent = '当前数据范围：' + fmtDate(bars[0].t) + ' ~ ' + fmtDate(bars[bars.length - 1].t) +
+    '，共 ' + bars.length + ' 根';
+  openSheet('mJump');
+};
+$('okJump').onclick = doJump;
+$('iJump').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); doJump(); } });
+
 /* ---------- 导出 ---------- */
+const IS_IOS = /iPad|iPhone|iPod/.test(navigator.userAgent) ||
+  (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+
+/* 文件名一律用纯英文数字：中文/括号在 iOS 下载时容易变乱码或直接失败 */
+function exportName(ext) {
+  const code = String((trade.stock && trade.stock.code) || state.code || '').replace(/[^0-9A-Za-z]/g, '');
+  const d = new Date();
+  const stamp = d.getFullYear() + pad2(d.getMonth() + 1) + pad2(d.getDate());
+  return (code ? code + '-' : '') + 'trades-' + stamp + '.' + ext;
+}
+
+function saveFile(blob, fname) {
+  const file = new File([blob], fname, { type: blob.type || 'application/octet-stream' });
+  /* iPhone / iPad：系统分享面板最稳，能直接「存储到文件」或用 WPS 打开 */
+  if (IS_IOS && navigator.canShare && navigator.canShare({ files: [file] })) {
+    navigator.share({ files: [file], title: fname }).then(() => {
+      toast('已保存 ' + fname, 'ok');
+    }).catch(err => {
+      if (err && err.name === 'AbortError') return;
+      rawDownload(blob, fname);
+    });
+    return;
+  }
+  rawDownload(blob, fname);
+}
+
+function rawDownload(blob, fname) {
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = fname;
+  a.rel = 'noopener';
+  a.style.display = 'none';
+  document.body.appendChild(a);
+  a.click();
+  setTimeout(() => { URL.revokeObjectURL(url); a.remove(); }, 4000);
+  toast('已导出 ' + fname + '（' + Math.max(1, Math.round(blob.size / 1024)) + 'KB）', 'ok');
+}
+
 $('btnExport').onclick = () => {
   if (!trade.trades.length) { toast('没有可导出的记录', 'warn'); return; }
+  let blob = null, fname = '';
   try {
     const built = buildTradeSheet(trade);
-    const blob = XL.build(built.sheet, built.xfs);
-    const a = document.createElement('a');
-    a.href = URL.createObjectURL(blob);
-    a.download = safeName(trade.stock) + '.xlsx';
-    document.body.appendChild(a); a.click();
-    setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 2000);
-    toast('已导出 ' + a.download, 'ok');
+    blob = XL.build(built.sheet, built.xfs);
+    fname = exportName('xlsx');
   } catch (e) {
-    try { downloadCSV(trade); toast('Excel 生成失败，已改导 CSV：' + e.message, 'warn'); }
-    catch (e2) { toast('导出失败：' + e2.message, 'bad'); }
+    console.error(e);
+    toast('Excel 生成失败：' + e.message, 'bad');
+    return;
   }
+  saveFile(blob, fname);
 };
 
 /* ---------- 弹层 ---------- */
@@ -1586,9 +1861,19 @@ function openSheet(id) {
   if (!m) return;
   if (id === 'mRec') renderRec();
   if (id === 'mSet') fillSettings();
-  if (id === 'mImport') { $('iName').value = state.name || trade.stock.name || ''; $('iCode').value = state.code || trade.stock.code || ''; }
+  if (id === 'mImport') {
+    $('iName').value = state.name || trade.stock.name || '';
+    $('iCode').value = state.code || trade.stock.code || '';
+    if (!$('iLink').value) {
+      let last = '';
+      try { last = localStorage.getItem('xqLastLink') || ''; } catch (e) {}
+      $('iLink').value = last || (state.code || trade.stock.code || '');
+    }
+  }
   m.classList.add('on');
   if (chart) chart.dispatchAction({ type: 'hideTip' });
+  /* 键盘随后弹出，输入框就在眼前 */
+  if (id === 'mJump') setTimeout(() => { try { $('iJump').focus(); } catch (e) {} }, 280);
 }
 function closeSheet(id) { const m = $(id); if (m) m.classList.remove('on'); }
 
@@ -1624,32 +1909,77 @@ $('btnB').onclick = handleBuy;
 $('btnS').onclick = handleSell;
 
 /* ---------- 导入 ---------- */
-$('okImport').onclick = () => {
-  const text = $('iJson').value.trim();
-  if (!text) { toast('先把 JSON 粘到文本框里', 'warn'); return; }
-  try {
-    const res = parsePasted(text);
-    if (!res.bars.length) { toast('解析出 0 根 K 线，检查 item 是否为空', 'bad'); return; }
-    state.bars = res.bars;
-    state.span = Math.min(CFG.SPAN, res.bars.length);
-    state.start = Math.max(0, res.bars.length - state.span);
-    state.hoverIdx = -1;
-    state.dateMap = null;
-    state.name = $('iName').value.trim();
-    state.code = $('iCode').value.trim() || (res.symbol ? res.symbol.replace(/^(SH|SZ|BJ)/, '') : '');
-    if (!trade.running) { trade.stock = { name: state.name, code: state.code }; saveNow(); }
-    $('empty').style.display = 'none';
-    closeSheet('mImport');
-    chart.resize();
-    render();
-    renderStatus();
-    toast('已导入 ' + res.bars.length + ' 根（' + fmtDate(res.bars[0].t) + ' ~ ' +
-      fmtDate(res.bars[res.bars.length - 1].t) + '）', 'ok');
-    // 清掉 textarea，避免下次误存
-    $('iJson').value = '';
-  } catch (e) {
-    toast('解析失败：' + e.message, 'bad');
+/* 数据到手后的统一落地：算窗口、存股票名、重画 */
+function applyBars(res, codeHint) {
+  if (!res.bars.length) { toast('解析出 0 根 K 线，接口没给数据', 'bad'); return; }
+  state.bars = res.bars;
+  state.span = Math.min(CFG.SPAN, res.bars.length);
+  state.start = Math.max(0, res.bars.length - state.span);
+  state.hoverIdx = -1;
+  state.tipOn = false;
+  state.dateMap = null;
+  state.name = $('iName').value.trim() || res.name || '';
+  state.code = $('iCode').value.trim() || codeHint ||
+    (res.symbol ? String(res.symbol).replace(/^(SH|SZ|BJ)/i, '') : '');
+  if (!state.name) state.name = state.code || '未命名';
+  if (!trade.running) { trade.stock = { name: state.name, code: state.code }; saveNow(); }
+  $('empty').style.display = 'none';
+  closeSheet('mImport');
+  chart.resize();
+  render();
+  renderStatus();
+  toast('已获取 ' + res.bars.length + ' 根（' + fmtDate(res.bars[0].t) + ' ~ ' +
+    fmtDate(res.bars[res.bars.length - 1].t) + '）', 'ok');
+}
+
+$('okImport').onclick = async () => {
+  /* 粘贴 JSON 只在点了「粘贴 JSON」之后生效 */
+  const jsonBox = $('iJson');
+  if (jsonBox && jsonBox.value.trim() && !$('fJson').hidden) {
+    try { applyBars(parsePasted(jsonBox.value.trim()), ''); jsonBox.value = ''; }
+    catch (e) { toast('解析失败：' + e.message, 'bad'); }
+    return;
   }
+
+  const raw = $('iLink').value.trim();
+  if (!raw) { toast('填 6 位代码，或粘贴接口链接', 'warn'); return; }
+
+  let built;
+  try { built = buildLinkUrl(raw); } catch (e) { toast(e.message, 'bad'); return; }
+
+  const btn = $('okImport');
+  const old = btn.textContent;
+  btn.disabled = true; btn.textContent = '获取中…';
+  btn.style.opacity = '.7';
+  try {
+    const res = await fetchBars(built.url);
+    try { localStorage.setItem('xqLastLink', raw); } catch (e) {}
+    applyBars(res, built.code);
+  } catch (e) {
+    toast(e.message, 'bad');
+  } finally {
+    btn.disabled = false; btn.textContent = old; btn.style.opacity = '';
+  }
+};
+
+/* 换数据源：把输入框填成雪球链接（雪球要浏览器登录过才有数据） */
+$('btnXq').onclick = () => {
+  const cur = $('iLink').value.trim();
+  let code = ($('iCode').value.trim() || '').replace(/[^0-9]/g, '');
+  if (!code) code = (cur.replace(/[^0-9]/g, '') || '').slice(0, 6);
+  if (code.length !== 6) { toast('先在框里填 6 位代码', 'warn'); return; }
+  const pre = /^[60]/.test(code) ? 'SH' : (/^[48]/.test(code) ? 'BJ' : 'SZ');
+  $('iLink').value = 'https://stock.xueqiu.com/v5/stock/chart/kline.json?symbol=' + pre + code +
+    '&begin=' + Date.now() + '&period=day&type=before&count=-320&indicator=kline';
+  $('iCode').value = code;
+  toast('已换成雪球接口（需登录过雪球才有数据）', 'ok');
+};
+
+/* 折叠出粘贴 JSON 的入口 */
+$('btnJson').onclick = () => {
+  const box = $('fJson');
+  box.hidden = !box.hidden;
+  if (!box.hidden) setTimeout(() => { try { $('iJson').focus(); } catch (e) {} }, 120);
 };
 
 /* ---------- 设置 ---------- */
@@ -1718,6 +2048,10 @@ function relayout() {
 }
 window.addEventListener('resize', relayout);
 window.addEventListener('orientationchange', () => setTimeout(relayout, 260));
+
+/* 双击不放大：iOS 上双击最容易把整页放大，这里彻底拦掉 */
+['dblclick', 'gesturestart', 'gesturechange'].forEach(ev =>
+  document.addEventListener(ev, e => e.preventDefault(), { passive: false }));
 
 /* ---------- 启动 ---------- */
 const ECHARTS_SRC = [
